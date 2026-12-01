@@ -39,6 +39,7 @@
     <a-entity light="type:directional;intensity:0.6" position="-2 10 5"></a-entity>
     <a-sky color="#D6E5F0"></a-sky>
     <a-entity id="environment"></a-entity>
+    <a-entity id="heightRig" position="0 0 0">
     <a-entity id="rig" position="0 0 0" quest-free-walk="speed: 2.0; deadzone: 0.2">
       <a-entity id="camera" camera look-controls="pointerLockEnabled:false"
                 wasd-controls="enabled:false" position="0 1.6 0"
@@ -53,6 +54,7 @@
       <a-entity id="rightHand" laser-controls="hand: right"
                 raycaster="objects: .vr-clickable; far: 5" line="color:#8FE6D3"></a-entity>
     </a-entity>
+  </a-entity>
   </a-scene>
   <script src="app.js?v=5"></script>
 </body>
