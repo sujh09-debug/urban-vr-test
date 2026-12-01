@@ -373,6 +373,105 @@ scene.addEventListener('exit-vr', () => {
     return rect;
   }
 
+  // ==========================================
+// HEIGHT SELECTION MENU
+// ==========================================
+
+function renderHeightMenu() {
+
+  // 신장 선택 메뉴 배경
+  E('a-plane', {
+    position: '0 -0.51 0.005',
+    width: 1.95,
+    height: 0.36,
+    color: '#183047',
+    opacity: 0.95,
+    material: 'transparent:true; shader:flat'
+  }, vrMenu);
+
+
+  // 신장 선택 버튼 4개
+  const heights = [150, 160, 170, 180];
+  const heightXs = [-0.66, -0.22, 0.22, 0.66];
+
+  heights.forEach((cm, i) => {
+
+    const x = heightXs[i];
+
+    const button = E('a-plane', {
+      position: `${x} -0.42 0.016`,
+      width: 0.39,
+      height: 0.14,
+      color: cm === selectedHeight
+        ? '#EFB56C'
+        : '#436B7C',
+      material: 'shader:flat',
+      class: 'vr-clickable'
+    }, vrMenu);
+
+    button.dataset.heightChoice = cm;
+
+    const text = E('a-text', {
+      value: `${cm}cm`,
+      align: 'center',
+      color: cm === selectedHeight
+        ? '#172B38'
+        : '#FFFFFF',
+      width: 1.65,
+      position: `${x} -0.43 0.025`
+    }, vrMenu);
+
+    text.dataset.heightText = cm;
+
+    button.addEventListener('click', () => {
+      setUserHeight(cm);
+    });
+  });
+
+
+  // HEIGHT RESET 버튼
+  const resetButton = E('a-plane', {
+    position: '-0.48 -0.60 0.016',
+    width: 0.85,
+    height: 0.14,
+    color: '#287B61',
+    material: 'shader:flat',
+    class: 'vr-clickable'
+  }, vrMenu);
+
+
+  // HEIGHT RESET 버튼 글씨
+  E('a-text', {
+    value: 'HEIGHT RESET',
+    align: 'center',
+    color: '#FFFFFF',
+    width: 1.85,
+    position: '-0.48 -0.61 0.025'
+  }, vrMenu);
+
+
+  // 누르면 170cm 기준으로 다시 측정
+  resetButton.addEventListener('click', () => {
+    setUserHeight(170);
+  });
+
+
+  // 현재 선택한 신장 및 보정 상태 표시
+  E('a-text', {
+    id: 'heightReadout',
+    value: '',
+    align: 'center',
+    color: '#B6F0D1',
+    width: 1.55,
+    position: '0.47 -0.60 0.025'
+  }, vrMenu);
+
+  updateHeightMenu();
+}
+
+// ==========================================
+// HEIGHT SELECTION MENU END
+// ==========================================
   function renderVrMenu(){
     clearChildren(vrMenu);
     E('a-plane',{
