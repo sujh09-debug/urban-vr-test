@@ -82,7 +82,7 @@ window.URBAN_VR_CONFIG = {
         },
         {
           id: 'B',
-          file: 'r3_b.glb',
+          file: 'r3_b.glb?v=20261201_2',
           type: 'plaza',
           plazaWidth: 26,
           plazaDepth: 26,
