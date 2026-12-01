@@ -2,7 +2,8 @@
 /* Urban Scale VR - A-Frame 1.8.0
  * 4 Rounds / 8 GLB Models
  * Collision-aware joystick movement
- * Height selection and automatic calibration
+ * PC / VR Height Control
+ * Real-time PC camera height monitoring
  */
 
 (function () {
@@ -22,7 +23,7 @@
   const status = document.getElementById('status');
 
   // ==========================================
-  // HEIGHT CONTROL
+  // HEIGHT CONTROL - 신장 설정
   // ==========================================
 
   const EYE_HEIGHTS = {
@@ -36,7 +37,29 @@
   let calibrationToken = 0;
   let heightStatus = 'READY';
 
-  // 신장 선택 메뉴 표시 업데이트
+  // 실제 카메라 월드 좌표 높이 측정
+
+  function getCameraY() {
+
+    if (!scene.camera) return null;
+
+    return scene.camera.getWorldPosition(
+      new AFRAME.THREE.Vector3()
+    ).y;
+  }
+
+  // VR 모드 확인
+
+  function isVR() {
+
+    return scene.is('vr-mode') ||
+      Boolean(scene.renderer?.xr?.isPresenting);
+  }
+
+  // ==========================================
+  // HEIGHT MENU UPDATE
+  // ==========================================
+
   function updateHeightMenu() {
 
     vrMenu.querySelectorAll('[data-height-choice]')
@@ -63,9 +86,19 @@
         );
       });
 
+    document.querySelectorAll('[data-desktop-height]')
+      .forEach(button => {
+
+        button.classList.toggle(
+          'active',
+          Number(button.dataset.desktopHeight) === selectedHeight
+        );
+      });
+
     const label = document.getElementById('heightReadout');
 
     if (label) {
+
       label.setAttribute(
         'value',
         `${selectedHeight}cm / ${EYE_HEIGHTS[selectedHeight].toFixed(2)}m ${heightStatus}`
@@ -73,13 +106,67 @@
     }
   }
 
-  // 실제 VR 눈높이 측정 및 보정
+  // ==========================================
+  // PC CAMERA HEIGHT CONTROL
+  // ==========================================
+
+  function applyDesktopHeight() {
+
+    if (!heightRig || !scene.camera) {
+
+      heightStatus = 'RETRY';
+      updateHeightMenu();
+      return;
+    }
+
+    const targetHeight = EYE_HEIGHTS[selectedHeight];
+
+    const actualHeight = getCameraY();
+
+    if (!Number.isFinite(actualHeight)) return;
+
+    const currentOffset = heightRig.object3D.position.y;
+
+    const newOffset =
+      currentOffset + targetHeight - actualHeight;
+
+    heightRig.setAttribute(
+      'position',
+      `0 ${newOffset} 0`
+    );
+
+    heightRig.object3D.updateMatrixWorld(true);
+
+    const finalHeight = getCameraY();
+
+    heightStatus =
+      Math.abs(finalHeight - targetHeight) < 0.01
+        ? 'PC OK'
+        : 'PC RETRY';
+
+    updateHeightMenu();
+    updateDesktopHeightInfo();
+
+    console.log(
+      '[PC HEIGHT]',
+      'Selected:', selectedHeight,
+      'Target:', targetHeight.toFixed(3),
+      'Actual:', finalHeight.toFixed(3)
+    );
+  }
+
+  // ==========================================
+  // VR CAMERA HEIGHT CALIBRATION
+  // ==========================================
+
   function calibrateEyeHeight() {
 
     const token = ++calibrationToken;
 
     if (!heightRig) {
-      console.warn('heightRig not found');
+
+      heightStatus = 'RETRY';
+      updateHeightMenu();
       return;
     }
 
@@ -98,8 +185,11 @@
       if (!session) {
 
         if (++sessionAttempts < 60) {
+
           setTimeout(startCalibration, 50);
+
         } else {
+
           heightStatus = 'RETRY';
           updateHeightMenu();
         }
@@ -112,6 +202,7 @@
       function calibrate(time, frame) {
 
         if (token !== calibrationToken) return;
+
         if (xr.getSession() !== session) return;
 
         const referenceSpace = xr.getReferenceSpace();
@@ -124,8 +215,11 @@
             !Number.isFinite(pose.transform.position.y)) {
 
           if (++frameAttempts < 180) {
+
             session.requestAnimationFrame(calibrate);
+
           } else {
+
             heightStatus = 'RETRY';
             updateHeightMenu();
           }
@@ -133,26 +227,36 @@
           return;
         }
 
-        const actualEyeHeight = pose.transform.position.y;
-        const targetEyeHeight = EYE_HEIGHTS[selectedHeight];
-        const rigHeight = rig.object3D.position.y;
+        const actualEyeHeight =
+          pose.transform.position.y;
+
+        const targetEyeHeight =
+          EYE_HEIGHTS[selectedHeight];
+
+        const rigHeight =
+          rig.object3D.position.y;
 
         const heightOffset =
           targetEyeHeight - actualEyeHeight - rigHeight;
 
-        heightRig.setAttribute('position', {
-          x: 0,
-          y: heightOffset,
-          z: 0
-        });
+        heightRig.setAttribute(
+          'position',
+          `0 ${heightOffset} 0`
+        );
+
+        heightRig.object3D.updateMatrixWorld(true);
 
         heightStatus = 'OK';
+
         updateHeightMenu();
 
-        console.log('Selected height:', selectedHeight);
-        console.log('Actual eye height:', actualEyeHeight);
-        console.log('Target eye height:', targetEyeHeight);
-        console.log('Height offset:', heightOffset);
+        console.log(
+          '[VR HEIGHT]',
+          'Selected:', selectedHeight,
+          'Tracked:', actualEyeHeight,
+          'Target:', targetEyeHeight,
+          'Offset:', heightOffset
+        );
       }
 
       session.requestAnimationFrame(calibrate);
@@ -161,69 +265,147 @@
     startCalibration();
   }
 
-  // 신장 선택
+  // ==========================================
+  // USER HEIGHT SELECTION
+  // ==========================================
+
   function setUserHeight(cm) {
 
-  if (!Object.prototype.hasOwnProperty.call(EYE_HEIGHTS, cm)) {
-    return;
-  }
+    if (!Object.prototype.hasOwnProperty.call(EYE_HEIGHTS, cm)) {
+      return;
+    }
 
-  selectedHeight = cm;
-  updateHeightMenu();
+    selectedHeight = cm;
 
-  if (scene.is('vr-mode')) {
+    if (isVR()) {
 
-    calibrateEyeHeight();
+      calibrateEyeHeight();
 
-  } else {
+    } else {
 
-    // PC 모니터에서도 눈높이 변경 적용
-    const cameraY = scene.camera.getWorldPosition(
-      new AFRAME.THREE.Vector3()
-    ).y;
+      applyDesktopHeight();
+    }
 
-    const currentOffset = heightRig.object3D.position.y;
-
-    const newOffset =
-      currentOffset + EYE_HEIGHTS[cm] - cameraY;
-
-    heightRig.setAttribute('position', {
-      x: 0,
-      y: newOffset,
-      z: 0
-    });
-
-    heightStatus = 'PC OK';
     updateHeightMenu();
-
   }
-}
 
-  // VR 최초 진입 시 170cm 기준 자동 보정
+  // VR 최초 접속 시 170cm 자동 설정
+
   scene.addEventListener('enter-vr', () => {
 
     selectedHeight = 170;
-    calibrateEyeHeight();
 
+    calibrateEyeHeight();
   });
 
-  // VR 종료 시 높이 초기화
+  // VR 종료 후 PC 기본 눈높이 복귀
+
   scene.addEventListener('exit-vr', () => {
 
     calibrationToken++;
+
     selectedHeight = 170;
     heightStatus = 'READY';
 
     if (heightRig) {
-      heightRig.setAttribute('position', '0 0 0');
+
+      heightRig.setAttribute(
+        'position',
+        '0 0 0'
+      );
     }
 
     updateHeightMenu();
 
+    setTimeout(() => {
+
+      if (!isVR()) {
+
+        applyDesktopHeight();
+      }
+
+    }, 100);
   });
 
   // ==========================================
-  // HEIGHT CONTROL END
+  // PC HEIGHT MONITOR
+  // ==========================================
+
+  function updateDesktopHeightInfo() {
+
+    const info = document.getElementById(
+      'desktopHeightInfo'
+    );
+
+    if (!info || !scene.camera || isVR()) return;
+
+    const actualHeight = getCameraY();
+
+    if (!Number.isFinite(actualHeight)) return;
+
+    const targetHeight = EYE_HEIGHTS[selectedHeight];
+
+    const isCorrect =
+      Math.abs(actualHeight - targetHeight) < 0.01;
+
+    info.style.color =
+      isCorrect ? '#b6f0d1' : '#ffbfab';
+
+    info.innerHTML = `
+      선택 신장: ${selectedHeight}cm<br>
+      목표 눈높이: ${targetHeight.toFixed(2)}m<br>
+      실제 카메라: ${actualHeight.toFixed(3)}m<br>
+      상태: ${isCorrect ? 'OK' : 'HEIGHT ERROR'}
+    `;
+  }
+
+  // ==========================================
+  // PC HEIGHT BUTTONS
+  // ==========================================
+
+  function createDesktopHeightPanel() {
+
+    const area = document.getElementById(
+      'desktopHeightButtons'
+    );
+
+    const resetButton = document.getElementById(
+      'desktopHeightReset'
+    );
+
+    if (!area || !resetButton) return;
+
+    clearChildren(area);
+
+    [150, 160, 170, 180].forEach(cm => {
+
+      const button = document.createElement('button');
+
+      button.textContent = `${cm}cm`;
+
+      button.dataset.desktopHeight = cm;
+
+      button.addEventListener('click', () => {
+
+        setUserHeight(cm);
+      });
+
+      area.appendChild(button);
+    });
+
+    resetButton.addEventListener('click', () => {
+
+      setUserHeight(170);
+    });
+
+    updateHeightMenu();
+    updateDesktopHeightInfo();
+
+    setInterval(updateDesktopHeightInfo, 250);
+  }
+
+  // ==========================================
+  // SCENE STATE
   // ==========================================
 
   const state = {
@@ -242,6 +424,7 @@
     const e = document.createElement(tag);
 
     Object.entries(attrs || {}).forEach(([k, v]) => {
+
       e.setAttribute(k, String(v));
     });
 
@@ -251,10 +434,14 @@
   }
 
   function currentRound() {
-    return cfg.rounds.find(r => r.number === state.round);
+
+    return cfg.rounds.find(
+      r => r.number === state.round
+    );
   }
 
   function currentVariant() {
+
     return currentRound().variants.find(
       v => v.id === state.variant
     );
@@ -264,13 +451,13 @@
 
     status.textContent = msg;
 
-    status.style.color = error
-      ? '#ffbfab'
-      : '#b6f0d1';
+    status.style.color =
+      error ? '#ffbfab' : '#b6f0d1';
 
     const t = document.getElementById('vrStatus');
 
     if (t) {
+
       t.setAttribute(
         'value',
         error ? 'FILE ERROR' : msg.slice(0, 25).toUpperCase()
@@ -281,9 +468,14 @@
   function clearChildren(el) {
 
     while (el.firstChild) {
+
       el.removeChild(el.firstChild);
     }
   }
+
+  // ==========================================
+  // DEMO GEOMETRY
+  // ==========================================
 
   function box(parent, pos, size, color, extra = {}) {
 
@@ -552,7 +744,12 @@
     const walk = rig.components['quest-free-walk'];
 
     if (!walk) {
-      message('이동 준비 실패: 새로고침해 주세요', true);
+
+      message(
+        '이동 준비 실패: 새로고침해 주세요',
+        true
+      );
+
       return;
     }
 
@@ -563,6 +760,7 @@
     walk.setEnvironment(root).then(ready => {
 
       if (ready && token === state.token) {
+
         message(loadedMessage);
       }
 
@@ -685,6 +883,13 @@
     }
 
     updateButtons();
+
+    // PC에서 시점 변경 후에도 선택한 높이 유지
+
+    if (!isVR()) {
+
+      applyDesktopHeight();
+    }
   }
 
   // ==========================================
@@ -741,6 +946,7 @@
     }
 
     goView(v.views[0].id);
+
     renderDesktop();
     renderVrMenu();
   }
@@ -756,6 +962,7 @@
     b.textContent = label;
 
     if (active) {
+
       b.classList.add('active');
     }
 
@@ -845,6 +1052,7 @@
     }, vrMenu);
 
     if (view) {
+
       rect.dataset.view = view;
     }
 
@@ -863,12 +1071,13 @@
   }
 
   // ==========================================
-  // HEIGHT SELECTION MENU
+  // VR HEIGHT SELECTION MENU
   // ==========================================
 
   function renderHeightMenu() {
 
-    // 신장 선택 메뉴 배경
+    // 신장 메뉴 배경
+
     E('a-plane', {
       position: '0 -0.69 0.005',
       width: 1.95,
@@ -878,8 +1087,10 @@
       material: 'transparent:true; shader:flat'
     }, vrMenu);
 
-    // 신장 선택 버튼
+    // 150 / 160 / 170 / 180 버튼
+
     const heights = [150, 160, 170, 180];
+
     const heightXs = [-0.66, -0.22, 0.22, 0.66];
 
     heights.forEach((cm, i) => {
@@ -914,11 +1125,11 @@
       button.addEventListener('click', () => {
 
         setUserHeight(cm);
-
       });
     });
 
     // HEIGHT RESET 버튼
+
     const resetButton = E('a-plane', {
       position: '-0.48 -0.78 0.016',
       width: 0.85,
@@ -928,7 +1139,6 @@
       class: 'vr-clickable'
     }, vrMenu);
 
-    // HEIGHT RESET 글씨
     E('a-text', {
       value: 'HEIGHT RESET',
       align: 'center',
@@ -937,14 +1147,13 @@
       position: '-0.48 -0.79 0.025'
     }, vrMenu);
 
-    // 170cm 기준으로 재보정
     resetButton.addEventListener('click', () => {
 
       setUserHeight(170);
-
     });
 
-    // 현재 선택 신장 및 보정 상태
+    // VR 선택 신장 및 목표 높이
+
     E('a-text', {
       id: 'heightReadout',
       value: '',
@@ -966,7 +1175,6 @@
 
     clearChildren(vrMenu);
 
-    // 기존 메뉴 배경
     E('a-plane', {
       width: 1.95,
       height: 1.0,
@@ -975,7 +1183,6 @@
       material: 'transparent:true;shader:flat'
     }, vrMenu);
 
-    // 현재 라운드 및 관찰 위치
     E('a-text', {
       id: 'vrTitle',
       value: `R${state.round} ${currentRound().label} | SPACE ${state.variant} | ${state.view}`,
@@ -985,7 +1192,8 @@
       position: '0 0.40 0.022'
     }, vrMenu);
 
-    // 라운드 선택 버튼
+    // 기존 라운드 버튼
+
     const rXs = [-.46, .46];
 
     cfg.rounds.forEach((r, i) => vrButton(
@@ -1010,7 +1218,8 @@
 
     ));
 
-    // A / B 선택 버튼
+    // A / B 선택
+
     const varXs = [-.67, -.32, .03];
 
     currentRound().variants.forEach((v, i) => vrButton(
@@ -1027,7 +1236,8 @@
 
     ));
 
-    // P1 / P2 선택 버튼
+    // P1 / P2 선택
+
     currentVariant().views.forEach((p, i) => vrButton(
 
       .43 + i * .35,
@@ -1044,7 +1254,6 @@
 
     ));
 
-    // GLB 로딩 상태 표시
     E('a-text', {
       id: 'vrStatus',
       value: status.textContent ||
@@ -1055,7 +1264,8 @@
       position: '0 -0.43 0.022'
     }, vrMenu);
 
-    // STEP 4 - 신장 선택 메뉴 연결
+    // 신장 선택 메뉴 연결
+
     renderHeightMenu();
   }
 
@@ -1071,6 +1281,16 @@
 
     show(c.number, state.variant);
 
+    // PC 신장 선택 메뉴 실행
+
+    createDesktopHeightPanel();
+
+    // 최초 눈높이 170cm 기준
+
+    setUserHeight(170);
+
+    // 기존 키보드 단축키
+
     window.addEventListener('keydown', e => {
 
       if (['1', '2', '3', '4'].includes(e.key)) {
@@ -1078,6 +1298,7 @@
         const r = cfg.rounds[Number(e.key) - 1];
 
         if (r) {
+
           show(r.number, r.variants[0].id);
         }
 
@@ -1097,6 +1318,7 @@
       } else if (e.key.toLowerCase() === 'v') {
 
         goView('P2');
+
       }
 
     });
