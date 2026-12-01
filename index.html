@@ -1,61 +1,222 @@
+
 <!doctype html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+
   <title>Urban Scale VR — 조교용 스타터</title>
+
   <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
   <script src="config.js?v=4"></script>
   <script src="walk-collision.js?v=5"></script>
+
   <style>
-    body { font-family:system-ui,"Noto Sans KR",sans-serif; }
-    #desk { position:fixed; z-index:9; top:12px; left:12px; max-width:440px;
-      background:rgba(20,34,52,.92);color:#fff;border-radius:14px;padding:14px 16px;
-      box-shadow:0 4px 26px rgba(0,0,0,.2); }
-    #desk h1 { margin:0 0 6px;font-size:17px; }
-    #desk p {font-size:12px;line-height:1.5;margin:6px 0;color:#d9e4ed}
-    #desk .buttons {display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;}
-    #desk button {border:none;padding:8px 10px;border-radius:7px;cursor:pointer;
-      background:#d3e2ec;color:#162538;font-size:13px;font-weight:700;}
-    #desk button.active {background:#f1b966;color:#1b2435;}
-    #desk .status {color:#b6f0d1;font-weight:700;}
-    #desk .warning {color:#ffd19d;}
-    @media (max-width:650px){ #desk{position:relative;top:auto;left:auto;max-width:none;border-radius:0;} }
+    body {
+      font-family:system-ui,"Noto Sans KR",sans-serif;
+    }
+
+    #desk {
+      position:fixed;
+      z-index:9;
+      top:12px;
+      left:12px;
+      max-width:440px;
+      background:rgba(20,34,52,.92);
+      color:#fff;
+      border-radius:14px;
+      padding:14px 16px;
+      box-shadow:0 4px 26px rgba(0,0,0,.2);
+    }
+
+    #desk h1 {
+      margin:0 0 6px;
+      font-size:17px;
+    }
+
+    #desk p {
+      font-size:12px;
+      line-height:1.5;
+      margin:6px 0;
+      color:#d9e4ed;
+    }
+
+    #desk .buttons {
+      display:flex;
+      gap:6px;
+      flex-wrap:wrap;
+      margin:8px 0;
+    }
+
+    #desk button {
+      border:none;
+      padding:8px 10px;
+      border-radius:7px;
+      cursor:pointer;
+      background:#d3e2ec;
+      color:#162538;
+      font-size:13px;
+      font-weight:700;
+    }
+
+    #desk button.active {
+      background:#f1b966;
+      color:#1b2435;
+    }
+
+    #desk .status {
+      color:#b6f0d1;
+      font-weight:700;
+    }
+
+    #desk .warning {
+      color:#ffd19d;
+    }
+
+    #desktopHeightPanel {
+      margin-top:12px;
+      padding-top:10px;
+      border-top:1px solid #526478;
+    }
+
+    #desk #desktopHeightReset {
+      background:#287b61;
+      color:#ffffff;
+    }
+
+    #desk #desktopHeightInfo {
+      font-size:13px;
+      line-height:1.6;
+      font-weight:700;
+      color:#b6f0d1;
+    }
+
+    @media (max-width:650px) {
+      #desk {
+        position:relative;
+        top:auto;
+        left:auto;
+        max-width:none;
+        border-radius:0;
+      }
+    }
   </style>
 </head>
+
 <body>
+
   <div id="desk">
+
     <h1>Urban Scale VR · 4라운드</h1>
-    <p>PC: 아래 버튼 클릭 / Quest: 왼쪽 스틱으로 이동 · 고개를 돌려 방향 변경 · 오른손 레이저와 트리거로 메뉴 선택</p>
+
+    <p>
+      PC: 아래 버튼 클릭 /
+      Quest: 왼쪽 스틱으로 이동 ·
+      고개를 돌려 방향 변경 ·
+      오른손 레이저와 트리거로 메뉴 선택
+    </p>
+
     <div id="roundButtons" class="buttons"></div>
     <div id="variantButtons" class="buttons"></div>
     <div id="viewButtons" class="buttons"></div>
+
     <p id="status" class="status">로딩 중...</p>
-    <p class="warning">P1 · P2를 선택하면 설정된 관찰 위치로 돌아갑니다.</p>
+
+    <p class="warning">
+      P1 · P2를 선택하면 설정된 관찰 위치로 돌아갑니다.
+    </p>
+
+    <!-- PC 신장 선택 메뉴 -->
+
+    <div id="desktopHeightPanel">
+
+      <p style="font-weight:bold;color:#b6f0d1;">
+        HEIGHT CONTROL · 신장 선택
+      </p>
+
+      <div id="desktopHeightButtons" class="buttons"></div>
+
+      <div class="buttons">
+        <button id="desktopHeightReset">
+          HEIGHT RESET
+        </button>
+      </div>
+
+      <p id="desktopHeightInfo">
+        눈높이 측정 중...
+      </p>
+
+    </div>
+
   </div>
-  <a-scene id="scene" background="color: #D6E5F0" renderer="colorManagement:true; antialias:true"
-           vr-mode-ui="enabled:true">
-    <a-entity light="type:ambient;intensity:0.78"></a-entity>
-    <a-entity light="type:directional;intensity:0.6" position="-2 10 5"></a-entity>
-    <a-sky color="#D6E5F0"></a-sky>
-    <a-entity id="environment"></a-entity>
-    <a-entity id="heightRig" position="0 0 0">
-    <a-entity id="rig" position="0 0 0" quest-free-walk="speed: 2.0; deadzone: 0.2">
-      <a-entity id="camera" camera look-controls="pointerLockEnabled:false"
-                wasd-controls="enabled:false" position="0 1.6 0"
-                cursor="rayOrigin: mouse; fuse: false" raycaster="objects: .vr-clickable; far: 5">
-        <a-entity id="vrMenu"
-          position="-0.45 -0.45 -1.55"
-          rotation="0 0 0"
-          scale="0.5 0.5 0.5">
-</a-entity>
-      </a-entity>
-      <a-entity id="leftHand" meta-touch-controls="hand: left"></a-entity>
-      <a-entity id="rightHand" laser-controls="hand: right"
-                raycaster="objects: .vr-clickable; far: 5" line="color:#8FE6D3"></a-entity>
+
+  <a-scene
+    id="scene"
+    background="color: #D6E5F0"
+    renderer="colorManagement:true; antialias:true"
+    vr-mode-ui="enabled:true">
+
+    <a-entity
+      light="type:ambient;intensity:0.78">
     </a-entity>
-  </a-entity>
+
+    <a-entity
+      light="type:directional;intensity:0.6"
+      position="-2 10 5">
+    </a-entity>
+
+    <a-sky color="#D6E5F0"></a-sky>
+
+    <a-entity id="environment"></a-entity>
+
+    <!-- 눈높이 전용 리그 -->
+
+    <a-entity id="heightRig" position="0 0 0">
+
+      <!-- 기존 자유 보행 리그 -->
+
+      <a-entity
+        id="rig"
+        position="0 0 0"
+        quest-free-walk="speed: 2.0; deadzone: 0.2">
+
+        <a-entity
+          id="camera"
+          camera
+          look-controls="pointerLockEnabled:false"
+          wasd-controls="enabled:false"
+          position="0 1.6 0"
+          cursor="rayOrigin: mouse; fuse: false"
+          raycaster="objects: .vr-clickable; far: 5">
+
+          <a-entity
+            id="vrMenu"
+            position="-0.45 -0.45 -1.55"
+            rotation="0 0 0"
+            scale="0.5 0.5 0.5">
+          </a-entity>
+
+        </a-entity>
+
+        <a-entity
+          id="leftHand"
+          meta-touch-controls="hand: left">
+        </a-entity>
+
+        <a-entity
+          id="rightHand"
+          laser-controls="hand: right"
+          raycaster="objects: .vr-clickable; far: 5"
+          line="color:#8FE6D3">
+        </a-entity>
+
+      </a-entity>
+
+    </a-entity>
+
   </a-scene>
-  <script src="app.js?v=5"></script>
+
+  <script src="app.js?v=6"></script>
+
 </body>
 </html>
