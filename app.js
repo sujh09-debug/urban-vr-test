@@ -10,6 +10,182 @@
   const env = document.getElementById('environment');
   const rig = document.getElementById('rig');
   const vrMenu = document.getElementById('vrMenu');
+  // ==========================================
+// HEIGHT CONTROL - 신장 및 눈높이 자동 보정
+// ==========================================
+
+const heightRig = document.getElementById('heightRig');
+
+const EYE_HEIGHTS = {
+  150: 1.40,
+  160: 1.50,
+  170: 1.60,
+  180: 1.70
+};
+
+let selectedHeight = 170;
+let calibrationToken = 0;
+let heightStatus = 'READY';
+
+
+// 신장 선택 메뉴 표시 업데이트
+function updateHeightMenu() {
+  vrMenu.querySelectorAll('[data-height-choice]')
+    .forEach(button => {
+      const active =
+        Number(button.dataset.heightChoice) === selectedHeight;
+
+      button.setAttribute(
+        'color',
+        active ? '#EFB56C' : '#436B7C'
+      );
+    });
+
+  vrMenu.querySelectorAll('[data-height-text]')
+    .forEach(text => {
+      const active =
+        Number(text.dataset.heightText) === selectedHeight;
+
+      text.setAttribute(
+        'color',
+        active ? '#172B38' : '#FFFFFF'
+      );
+    });
+
+  const label = document.getElementById('heightReadout');
+
+  if (label) {
+    label.setAttribute(
+      'value',
+      `${selectedHeight}cm / ${EYE_HEIGHTS[selectedHeight].toFixed(2)}m ${heightStatus}`
+    );
+  }
+}
+
+
+// 실제 VR 눈높이 측정 및 보정
+function calibrateEyeHeight() {
+  const token = ++calibrationToken;
+
+  if (!heightRig) {
+    console.warn('heightRig not found');
+    return;
+  }
+
+  heightStatus = 'CALIBRATING';
+  updateHeightMenu();
+
+  let sessionAttempts = 0;
+
+  function startCalibration() {
+    if (token !== calibrationToken) return;
+
+    const xr = scene.renderer?.xr;
+    const session = xr?.getSession();
+
+    if (!session) {
+      if (++sessionAttempts < 60) {
+        setTimeout(startCalibration, 50);
+      } else {
+        heightStatus = 'RETRY';
+        updateHeightMenu();
+      }
+      return;
+    }
+
+    let frameAttempts = 0;
+
+    function calibrate(time, frame) {
+      if (token !== calibrationToken) return;
+      if (xr.getSession() !== session) return;
+
+      const referenceSpace = xr.getReferenceSpace();
+
+      const pose = referenceSpace
+        ? frame.getViewerPose(referenceSpace)
+        : null;
+
+      if (!pose ||
+          !Number.isFinite(pose.transform.position.y)) {
+        if (++frameAttempts < 180) {
+          session.requestAnimationFrame(calibrate);
+        } else {
+          heightStatus = 'RETRY';
+          updateHeightMenu();
+        }
+        return;
+      }
+
+      const actualEyeHeight = pose.transform.position.y;
+      const targetEyeHeight = EYE_HEIGHTS[selectedHeight];
+      const rigHeight = rig.object3D.position.y;
+
+      const heightOffset =
+        targetEyeHeight - actualEyeHeight - rigHeight;
+
+      heightRig.setAttribute('position', {
+        x: 0,
+        y: heightOffset,
+        z: 0
+      });
+
+      heightStatus = 'OK';
+      updateHeightMenu();
+
+      console.log('Selected height:', selectedHeight);
+      console.log('Actual eye height:', actualEyeHeight);
+      console.log('Target eye height:', targetEyeHeight);
+      console.log('Height offset:', heightOffset);
+    }
+
+    session.requestAnimationFrame(calibrate);
+  }
+
+  startCalibration();
+}
+
+
+// 신장 선택
+function setUserHeight(cm) {
+  if (!Object.prototype.hasOwnProperty.call(EYE_HEIGHTS, cm)) {
+    return;
+  }
+
+  selectedHeight = cm;
+  updateHeightMenu();
+
+  if (scene.is('vr-mode')) {
+    calibrateEyeHeight();
+  } else {
+    heightStatus = 'ENTER VR';
+    updateHeightMenu();
+  }
+}
+
+
+// VR 최초 진입 시 170cm 기준 자동 보정
+scene.addEventListener('enter-vr', () => {
+  selectedHeight = 170;
+  calibrateEyeHeight();
+});
+
+
+// VR 종료 시 높이 초기화
+scene.addEventListener('exit-vr', () => {
+  calibrationToken++;
+  selectedHeight = 170;
+  heightStatus = 'READY';
+
+  if (heightRig) {
+    heightRig.setAttribute('position', '0 0 0');
+  }
+
+  updateHeightMenu();
+});
+
+// ==========================================
+// HEIGHT CONTROL END
+// ==========================================
   const status = document.getElementById('status');
   const state = { round: cfg.start.round, variant: cfg.start.variant, view: 'P1', token: 0 };
   let roundButtons=[], variantButtons=[], viewButtons=[];
