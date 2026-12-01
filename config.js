@@ -21,7 +21,7 @@ window.URBAN_VR_CONFIG = {
         },
         {
           id: 'B',
-          file: 'r1_b.glb',
+          file: 'r1_b.glb?v=20261201_3',
           type: 'street',
           width: 20,
           height: 17,
