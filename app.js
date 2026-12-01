@@ -164,20 +164,40 @@
   // 신장 선택
   function setUserHeight(cm) {
 
-    if (!Object.prototype.hasOwnProperty.call(EYE_HEIGHTS, cm)) {
-      return;
-    }
+  if (!Object.prototype.hasOwnProperty.call(EYE_HEIGHTS, cm)) {
+    return;
+  }
 
-    selectedHeight = cm;
+  selectedHeight = cm;
+  updateHeightMenu();
+
+  if (scene.is('vr-mode')) {
+
+    calibrateEyeHeight();
+
+  } else {
+
+    // PC 모니터에서도 눈높이 변경 적용
+    const cameraY = scene.camera.getWorldPosition(
+      new AFRAME.THREE.Vector3()
+    ).y;
+
+    const currentOffset = heightRig.object3D.position.y;
+
+    const newOffset =
+      currentOffset + EYE_HEIGHTS[cm] - cameraY;
+
+    heightRig.setAttribute('position', {
+      x: 0,
+      y: newOffset,
+      z: 0
+    });
+
+    heightStatus = 'PC OK';
     updateHeightMenu();
 
-    if (scene.is('vr-mode')) {
-      calibrateEyeHeight();
-    } else {
-      heightStatus = 'ENTER VR';
-      updateHeightMenu();
-    }
   }
+}
 
   // VR 최초 진입 시 170cm 기준 자동 보정
   scene.addEventListener('enter-vr', () => {
